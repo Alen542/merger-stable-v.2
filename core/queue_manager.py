@@ -206,9 +206,8 @@ async def download_gdi(url: str, dest: str, status_msg: Message, start_time: flo
 
     parsed = urlparse(url)
     base_url = f"{parsed.scheme}://{parsed.netloc}"
-    path = parsed.path  # e.g. /0:/31148564/
-    if not path.endswith("/"):
-        path += "/"
+    path = parsed.path  # e.g. /0:/31148564/ or /0:/file.mp4
+    # Do not append "/" automatically, as it breaks direct file links
 
     post_url = base_url + path
     req_headers = {
@@ -231,14 +230,19 @@ async def download_gdi(url: str, dest: str, status_msg: Message, start_time: flo
 
             data = await resp.json(content_type=None)
 
-        files = data.get("data", {}).get("files", [])
-        if not files:
-            raise Exception(
-                "GDI returned no files. The folder may be empty or the link is invalid."
-            )
+        # Handle both old folder format and new direct file format
+        if "data" in data and "files" in data["data"]:
+            files = data["data"]["files"]
+            if not files:
+                raise Exception(
+                    "GDI returned no files. The folder may be empty or the link is invalid."
+                )
+            # These links always point to single-file folders
+            file_info = files[0]
+        else:
+            # New format where the response is directly the file metadata
+            file_info = data
 
-        # These links always point to single-file folders
-        file_info = files[0]
         filename = file_info.get("name") or "video.mp4"
         link = file_info.get("link", "")
 
