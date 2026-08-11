@@ -10,7 +10,7 @@ from core.queue_manager import task_queue
 GDRIVE_REGEX = r"https?://drive\.google\.com/\S*(?:\bid=|/d/)\S+"
 
 # GDI (Google Drive Index via Cloudflare Workers) — pattern: https://domain/N:/FOLDER_ID/
-GDI_REGEX = r"https?://[^\s/]+/\d+:/\d+(?:/|$)"
+GDI_REGEX = r"https?://[^\s/]+/\d+:/[^\s]+"
 
 @Client.on_message((filters.video | (filters.text & ~filters.regex(r"^/"))) & filters.user(OWNER_ID))
 async def handle_main_video(client: Client, message: Message):
@@ -28,10 +28,8 @@ async def handle_main_video(client: Client, message: Message):
         if gdrive_match:
             gdrive_link = gdrive_match.group(0)
         elif gdi_match:
-            gdi_link = gdi_match.group(0)
-            # Ensure trailing slash for GDI links
-            if not gdi_link.endswith("/"):
-                gdi_link += "/"
+            # Remove any query string parameters (like ?a=view)
+            gdi_link = gdi_match.group(0).split('?')[0]
         else:
             return  # Ignore other text
 
